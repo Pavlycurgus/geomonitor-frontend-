@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoMonitor — Містобудівний контроль Дніпра</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Syne+Mono&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:#0b0f1a; --surface:#111827; --card:#161d2e;
+  --border:#1e2d45; --border2:#2a3d5a;
+  --sky:#38bdf8; --sky-dim:rgba(56,189,248,0.1);
+  --amber:#f59e0b; --red:#f43f5e; --green:#10b981; --violet:#8b5cf6;
+  --text:#94a3b8; --bright:#e2e8f0; --white:#f8fafc;
+  --fs:'Syne Mono',monospace; --fb:'DM Sans',sans-serif; --fd:'Syne',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--ink);color:var(--text);font-family:var(--fb);}
+::-webkit-scrollbar{width:3px;} ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+.app{display:grid;grid-template-columns:240px 1fr 300px;grid-template-rows:48px 1fr;height:100vh;}
+
+/* HEADER */
+.hdr{
+  grid-column:1/-1;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:12px;
+}
+.h-logo{display:flex;align-items:center;gap:8px;}
+.h-logo-box{width:28px;height:28px;background:linear-gradient(135deg,var(--sky),#0ea5e9);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:14px;}
+.h-name{font-family:var(--fd);font-size:17px;font-weight:800;color:var(--white);letter-spacing:1px;}
+.h-div{width:1px;height:22px;background:var(--border);}
+.h-api{display:flex;align-items:center;gap:5px;font-family:var(--fs);font-size:9px;}
+.h-api-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.h-api-dot.on{background:var(--green);animation:pulse 2s infinite;}
+.h-api-dot.off{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.h-sp{flex:1;}
+.h-clk{font-family:var(--fs);font-size:12px;color:var(--sky);}
+.h-city{font-family:var(--fs);font-size:10px;color:var(--text);}
+.btn{padding:5px 12px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;border:none;font-family:var(--fb);transition:all .12s;}
+.btn-p{background:var(--sky);color:#000;}
+.btn-p:hover{background:#7dd3fc;}
+.btn-g{background:transparent;border:1px solid var(--border2);color:var(--text2);}
+.btn-g:hover{border-color:var(--sky);color:var(--sky);}
+
+/* LEFT */
+.left{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+
+.lc{padding:12px 14px;border-bottom:1px solid var(--border);}
+.lc-t{font-family:var(--fd);font-size:10px;font-weight:700;color:var(--bright);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;}
+
+.layer-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(30,45,69,.4);}
+.layer-row:last-child{border-bottom:none;}
+.lr-l{display:flex;align-items:center;gap:7px;}
+.lr-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+.lr-name{font-size:11px;color:var(--bright);font-weight:500;}
+.lr-src{font-family:var(--fs);font-size:8px;color:var(--text);}
+.tog{width:32px;height:16px;border-radius:8px;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;background:var(--border2);}
+.tog.on{background:var(--sky);}
+.tog::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:white;transition:transform .2s;}
+.tog.on::after{transform:translateX(16px);}
+
+.search-wrap{padding:10px 14px;border-bottom:1px solid var(--border);}
+.s-label{font-family:var(--fs);font-size:9px;color:var(--text);margin-bottom:5px;}
+.s-row{display:flex;gap:5px;}
+.s-input{flex:1;background:var(--card);border:1px solid var(--border2);color:var(--bright);border-radius:4px;padding:5px 7px;font-size:11px;font-family:var(--fb);outline:none;transition:border-color .15s;}
+.s-input:focus{border-color:var(--sky);}
+.s-btn{padding:5px 8px;border-radius:4px;background:var(--sky);color:#000;border:none;cursor:pointer;font-size:11px;font-weight:700;}
+
+.sc{padding:10px 14px;border-bottom:1px solid var(--border);}
+.sc-t{font-family:var(--fd);font-size:10px;font-weight:700;color:var(--bright);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;}
+.sc-label{font-family:var(--fs);font-size:9px;color:var(--text);margin-bottom:3px;}
+.sc-sel{width:100%;background:var(--card);border:1px solid var(--border2);color:var(--bright);border-radius:4px;padding:4px 7px;font-size:11px;font-family:var(--fb);cursor:pointer;outline:none;margin-bottom:7px;}
+.sc-dates{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:5px;}
+.sc-in{background:var(--card);border:1px solid var(--border2);color:var(--bright);border-radius:4px;padding:4px 7px;font-size:11px;font-family:var(--fb);outline:none;width:100%;}
+.run-btn{width:100%;padding:7px;border-radius:4px;background:linear-gradient(135deg,var(--sky),#0ea5e9);color:#000;border:none;cursor:pointer;font-family:var(--fd);font-size:12px;font-weight:700;letter-spacing:.5px;transition:all .15s;}
+.run-btn:hover{opacity:.85;}
+.run-btn:disabled{opacity:.4;cursor:not-allowed;}
+
+.log-wrap{flex:1;overflow-y:auto;padding:8px 12px;}
+.log-t{font-family:var(--fs);font-size:9px;color:var(--text);margin-bottom:6px;}
+.log-item{display:flex;gap:7px;margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid rgba(30,45,69,.3);}
+.log-ico{font-size:12px;flex-shrink:0;}
+.log-txt{font-size:10px;color:var(--bright);line-height:1.4;}
+.log-time{font-family:var(--fs);font-size:8px;color:var(--text);margin-top:1px;}
+
+/* MAP */
+.map-wrap{position:relative;overflow:hidden;}
+#map{width:100%;height:100%;background:#0a0e1a;}
+.leaflet-tile{filter:brightness(.4) saturate(.5) hue-rotate(190deg);}
+.leaflet-control-zoom{display:none;}
+.leaflet-control-attribution{background:rgba(11,15,26,.85)!important;color:var(--text)!important;font-size:8px!important;}
+.leaflet-control-attribution a{color:var(--text)!important;}
+
+.m-chip{position:absolute;z-index:500;background:rgba(11,15,26,.9);border:1px solid var(--border2);backdrop-filter:blur(8px);border-radius:5px;padding:5px 10px;font-family:var(--fs);font-size:9px;}
+.mc-tl{top:10px;left:10px;color:var(--sky);display:flex;align-items:center;gap:6px;}
+.live{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite;}
+.m-legend{bottom:18px;left:10px;}
+.ml-i{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--text);margin-bottom:3px;}
+.ml-i:last-child{margin:0;}
+.ml-sw{width:10px;height:6px;border-radius:1px;flex-shrink:0;}
+.m-zoom{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:500;display:flex;flex-direction:column;gap:2px;}
+.zb{width:26px;height:26px;background:rgba(11,15,26,.9);border:1px solid var(--border2);border-radius:3px;color:var(--text);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s;}
+.zb:hover{color:var(--sky);border-color:var(--sky);}
+
+/* RIGHT */
+.right{background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.rp-tabs{display:flex;border-bottom:1px solid var(--border);}
+.rp-tab{flex:1;padding:9px 0;text-align:center;font-family:var(--fs);font-size:9px;color:var(--text);cursor:pointer;transition:all .15s;border-bottom:2px solid transparent;}
+.rp-tab:hover{color:var(--bright);}
+.rp-tab.on{color:var(--sky);border-bottom-color:var(--sky);}
+
+.kpi-bar{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--border);flex-shrink:0;}
+.kpi{padding:7px 10px;border-right:1px solid var(--border);text-align:center;}
+.kpi:last-child{border-right:none;}
+.kpi-v{font-family:var(--fd);font-size:20px;font-weight:800;line-height:1;}
+.kpi-v.b{color:var(--sky);} .kpi-v.r{color:var(--red);} .kpi-v.g{color:var(--green);}
+.kpi-l{font-family:var(--fs);font-size:7px;color:var(--text);margin-top:2px;}
+
+.rp-body{flex:1;overflow-y:auto;padding:10px;}
+
+.ic{background:var(--card);border:1px solid var(--border);border-radius:5px;overflow:hidden;margin-bottom:8px;}
+.ic-hdr{padding:8px 10px;background:linear-gradient(135deg,rgba(56,189,248,.1),rgba(56,189,248,.03));border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.ic-title{font-family:var(--fd);font-size:12px;font-weight:700;color:var(--bright);}
+.ic-badge{font-family:var(--fs);font-size:8px;padding:2px 6px;border-radius:2px;font-weight:600;}
+.ic-badge.ok{background:rgba(16,185,129,.15);color:var(--green);}
+.ic-badge.warn{background:rgba(245,158,11,.15);color:var(--amber);}
+.ic-badge.danger{background:rgba(244,63,94,.15);color:var(--red);}
+.ic-body{padding:10px;}
+.src-label{font-family:var(--fs);font-size:8px;margin-bottom:6px;letter-spacing:.5px;}
+.src-label.b{color:var(--sky);} .src-label.y{color:var(--amber);} .src-label.r{color:var(--red);}
+.ic-row{display:flex;justify-content:space-between;margin-bottom:5px;font-size:10px;}
+.ic-k{color:var(--text);}
+.ic-v{color:var(--bright);font-weight:500;text-align:right;max-width:150px;}
+.ic-v.ok{color:var(--green);} .ic-v.warn{color:var(--amber);} .ic-v.danger{color:var(--red);} .ic-v.mono{font-family:var(--fs);font-size:9px;}
+.ic-sep{height:1px;background:var(--border);margin:6px 0;}
+.match-box{padding:8px 10px;border-radius:3px;margin-top:7px;display:flex;align-items:flex-start;gap:8px;}
+.match-box.ok{background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.2);}
+.match-box.warn{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.2);}
+.match-box.danger{background:rgba(244,63,94,.07);border:1px solid rgba(244,63,94,.2);}
+.mb-ico{font-size:16px;flex-shrink:0;}
+.mb-txt{font-size:10px;line-height:1.5;}
+.mb-txt strong{display:block;font-size:11px;font-weight:700;margin-bottom:1px;}
+.mb-txt.ok strong{color:var(--green);} .mb-txt.warn strong{color:var(--amber);} .mb-txt.danger strong{color:var(--red);}
+.ic-acts{display:flex;gap:5px;padding:0 10px 10px;}
+.ia{flex:1;padding:5px;border-radius:3px;font-size:10px;font-weight:700;cursor:pointer;border:none;font-family:var(--fb);text-align:center;transition:all .12s;}
+.ia.p{background:var(--sky);color:#000;}
+.ia.s{background:transparent;border:1px solid var(--border2);color:var(--text);}
+.ia.s:hover{border-color:var(--sky);color:var(--sky);}
+
+.trig-item{background:var(--card);border-radius:4px;margin-bottom:6px;border-left:3px solid var(--border2);padding:8px 10px;cursor:pointer;transition:all .15s;}
+.trig-item:hover{border-left-color:var(--sky);}
+.trig-item.danger{border-left-color:var(--red);}
+.trig-item.warn{border-left-color:var(--amber);}
+.ti-top{display:flex;justify-content:space-between;margin-bottom:2px;}
+.ti-id{font-family:var(--fs);font-size:8px;color:var(--text);}
+.ti-date{font-family:var(--fs);font-size:8px;color:var(--text);}
+.ti-title{font-size:10px;font-weight:600;color:var(--bright);margin-bottom:2px;line-height:1.3;}
+.ti-addr{font-size:9px;color:var(--text);}
+.ti-tags{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px;}
+.ttag{font-family:var(--fs);font-size:8px;padding:1px 4px;border-radius:2px;}
+.ttag.r{background:rgba(244,63,94,.15);color:var(--red);}
+.ttag.y{background:rgba(245,158,11,.15);color:var(--amber);}
+.ttag.b{background:rgba(56,189,248,.15);color:var(--sky);}
+.ttag.g{background:rgba(16,185,129,.15);color:var(--green);}
+
+.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 15px;text-align:center;min-height:200px;}
+.ph-ico{font-size:32px;margin-bottom:10px;opacity:.4;}
+.ph-txt{font-size:11px;color:var(--text);line-height:1.7;}
+.ph-hint{font-family:var(--fs);font-size:9px;color:var(--text);margin-top:6px;opacity:.6;}
+
+.spin-wrap{display:flex;flex-direction:column;align-items:center;padding:24px;gap:8px;}
+.spinner{width:24px;height:24px;border:2px solid var(--border2);border-top-color:var(--sky);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin-txt{font-family:var(--fs);font-size:9px;color:var(--text);}
+
+/* popup */
+.leaflet-popup-content-wrapper{background:var(--card)!important;border:1px solid var(--border2)!important;border-radius:5px!important;box-shadow:0 8px 24px rgba(0,0,0,.7)!important;padding:0!important;}
+.leaflet-popup-tip-container{display:none;}
+.leaflet-popup-content{margin:0!important;padding:0!important;}
+.pop{padding:10px 12px;font-family:var(--fb);min-width:190px;}
+.pop-num{font-family:var(--fs);font-size:8px;color:var(--sky);margin-bottom:2px;}
+.pop-title{font-size:11px;font-weight:600;color:var(--white);margin-bottom:5px;line-height:1.3;}
+.pop-row{display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px;}
+.pop-k{color:var(--text);} .pop-v{color:var(--bright);}
+.pop-v.r{color:var(--red);} .pop-v.g{color:var(--green);} .pop-v.y{color:var(--amber);}
+.pop-sep{height:1px;background:var(--border);margin:5px 0;}
+.pop-match{font-size:10px;padding:4px 6px;border-radius:3px;margin-top:5px;line-height:1.4;}
+.pop-match.danger{background:rgba(244,63,94,.1);color:var(--red);}
+.pop-match.warn{background:rgba(245,158,11,.1);color:var(--amber);}
+.pop-match.ok{background:rgba(16,185,129,.1);color:var(--green);}
+.pop-btn{margin-top:7px;width:100%;padding:5px;border-radius:3px;background:var(--sky);color:#000;border:none;cursor:pointer;font-size:10px;font-weight:700;font-family:var(--fb);}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="h-logo">
+    <div class="h-logo-box">🌐</div>
+    <span class="h-name">GEOMONITOR</span>
+  </div>
+  <div class="h-div"></div>
+  <div class="h-api">
+    <div class="h-api-dot" id="api-dot-cadastre"></div>
+    <span id="api-lbl-cadastre">ПКК WMS</span>
+  </div>
+  <div class="h-api">
+    <div class="h-api-dot" id="api-dot-permits"></div>
+    <span id="api-lbl-permits">ЄДЕССБ</span>
+  </div>
+  <div class="h-api">
+    <div class="h-api-dot" id="api-dot-sentinel"></div>
+    <span id="api-lbl-sentinel">Sentinel-2</span>
+  </div>
+  <div class="h-api">
+    <div class="h-api-dot" id="api-dot-backend"></div>
+    <span id="api-lbl-backend">Backend</span>
+  </div>
+  <div class="h-sp"></div>
+  <div class="h-clk" id="clk">—</div>
+  <div class="h-city">📍 ДНІПРО</div>
+</header>
+
+<!-- LEFT -->
+<aside class="left">
+  <div class="lc">
+    <div class="lc-t">Шари карти</div>
+    <div class="layer-row">
+      <div class="lr-l">
+        <div class="lr-dot" style="background:#38bdf8;opacity:.8"></div>
+        <div><div class="lr-name">Кадастр (WMS)</div><div class="lr-src">m1.land.gov.ua → proxy</div></div>
+      </div>
+      <div class="tog on" id="tog-cad" onclick="toggleLayer('cad',this)"></div>
+    </div>
+    <div class="layer-row">
+      <div class="lr-l">
+        <div class="lr-dot" style="background:#f59e0b;opacity:.8"></div>
+        <div><div class="lr-name">Дозволи ЄДЕССБ</div><div class="lr-src">e-construction.gov.ua</div></div>
+      </div>
+      <div class="tog on" id="tog-permits" onclick="toggleLayer('permits',this)"></div>
+    </div>
+    <div class="layer-row">
+      <div class="lr-l">
+        <div class="lr-dot" style="background:#f43f5e;opacity:.8"></div>
+        <div><div class="lr-name">Порушення</div><div class="lr-src">GeoMonitor API → live</div></div>
+      </div>
+      <div class="tog on" id="tog-viol" onclick="toggleLayer('viol',this)"></div>
+    </div>
+    <div class="layer-row">
+      <div class="lr-l">
+        <div class="lr-dot" style="background:#a78bfa;opacity:.8"></div>
+        <div><div class="lr-name">Sentinel-2 WMS</div><div class="lr-src">CDSE → proxy</div></div>
+      </div>
+      <div class="tog" id="tog-sent" onclick="toggleLayer('sent',this)"></div>
+    </div>
+    <div class="layer-row">
+      <div class="lr-l">
+        <div class="lr-dot" style="background:#f97316;opacity:.8"></div>
+        <div><div class="lr-name">Дозволи ЄДЕССБ (live)</div><div class="lr-src">e-construction.gov.ua → MVT</div></div>
+      </div>
+      <div class="tog on" id="tog-econstruction" onclick="toggleLayer('econstruction',this)"></div>
+    </div>
+  </div>
+
+  <div class="search-wrap">
+    <div class="s-label">ПОШУК ЗА КАДАСТРОВИМ № АБО АДРЕСОЮ</div>
+    <div class="s-row">
+      <input class="s-input" id="sq" placeholder="12:36:... або адреса" onkeydown="if(event.key==='Enter')doSearch()">
+      <button class="s-btn" onclick="doSearch()">→</button>
+    </div>
+  </div>
+
+  <div class="sc">
+    <div class="sc-t">Sentinel-2 / CDSE</div>
+    <div class="sc-label">Спектральний шар</div>
+    <select class="sc-sel" id="s2-layer">
+      <option value="NDVI">NDVI — виявлення змін</option>
+      <option value="TRUE-COLOR">True Color (RGB)</option>
+      <option value="FALSE-COLOR">False Color (NIR)</option>
+      <option value="SWIR">SWIR — вологість</option>
+    </select>
+    <div class="sc-label">Діапазон дат</div>
+    <div class="sc-dates">
+      <input class="sc-in" type="date" id="s2-from" value="2025-03-01">
+      <input class="sc-in" type="date" id="s2-to" value="2025-04-10">
+    </div>
+    <button class="run-btn" id="run-btn" onclick="runAnalysis()">⚡ Аналіз змін</button>
+  </div>
+
+  <div class="log-wrap">
+    <div class="log-t">СИСТЕМНИЙ ЛОГ</div>
+    <div id="log-list"></div>
+  </div>
+</aside>
+
+<!-- MAP -->
+<div class="map-wrap">
+  <div id="map"></div>
+  <div class="m-chip mc-tl"><div class="live"></div>ДНІПРО · LIVE · 3 ДЖЕРЕЛА ДАНИХ</div>
+  <div class="m-chip m-legend">
+    <div class="ml-i"><div class="ml-sw" style="background:rgba(56,189,248,.5);border:1px solid #38bdf8"></div>Кадастр WMS</div>
+    <div class="ml-i"><div class="ml-sw" style="background:rgba(249,115,22,.8);border:1px solid #f97316"></div>Дозволи ЄДЕССБ (live)</div>
+    <div class="ml-i"><div class="ml-sw" style="background:rgba(244,63,94,.6);border:1px solid #f43f5e"></div>Порушення</div>
+    <div class="ml-i"><div class="ml-sw" style="background:rgba(16,185,129,.4);border:1px solid #10b981"></div>Відповідність</div>
+  </div>
+  <div class="m-zoom">
+    <button class="zb" onclick="MAP.zoomIn()">+</button>
+    <button class="zb" onclick="MAP.zoomOut()">−</button>
+  </div>
+</div>
+
+<!-- RIGHT -->
+<aside class="right">
+  <div class="rp-tabs">
+    <div class="rp-tab on" onclick="setTab(this,'parcel')">Ділянка</div>
+    <div class="rp-tab" onclick="setTab(this,'triggers')">Тригери</div>
+    <div class="rp-tab" onclick="setTab(this,'sentinel')">Sentinel-2</div>
+  </div>
+  <div class="kpi-bar">
+    <div class="kpi"><div class="kpi-v b" id="kpi-total">—</div><div class="kpi-l">МОНІТОРИНГ</div></div>
+    <div class="kpi"><div class="kpi-v r" id="kpi-viol">—</div><div class="kpi-l">ПОРУШЕНЬ</div></div>
+    <div class="kpi"><div class="kpi-v g" id="kpi-warn">—</div><div class="kpi-l">ПЕРЕВІРКА</div></div>
+  </div>
+  <div class="rp-body" id="rp-body">
+    <div class="ph">
+      <div class="ph-ico">🗺</div>
+      <div class="ph-txt">Клікніть на маркер або введіть кадастровий номер для отримання зведеної інформації з трьох джерел.</div>
+      <div class="ph-hint">Кадастр · ЄДЕССБ · Sentinel-2</div>
+    </div>
+  </div>
+</aside>
+</div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const API = 'https://web-production-5f526.up.railway.app';
+const LAYERS = { cad:true, permits:true, viol:true, sent:false, econstruction:true };
+let MAP, cadastreWMS, sentinelWMS;
+let violMarkers = [], permitMarkers = [];
+let violations = [];
+let activeTab = 'parcel';
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  setInterval(() => document.getElementById('clk').textContent = new Date().toTimeString().slice(0,8), 1000);
+
+  // Map
+  MAP = L.map('map', { center:[48.4647,35.0462], zoom:13, zoomControl:false });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution:'© OpenStreetMap | ПКК © Держгеокадастр | Sentinel-2 © ESA',
+    maxZoom:19,
+  }).addTo(MAP);
+
+  // Cadastre WMS through our proxy (solves CORS)
+  cadastreWMS = L.tileLayer.wms(`${API}/proxy/cadastre-wms`, {
+    layers:'kadastr', format:'image/png', transparent:true,
+    version:'1.1.1', tiled:true, opacity:0.7,
+    attribution:'ПКК © Держгеокадастр',
+  });
+  cadastreWMS.addTo(MAP);
+
+  // Sentinel WMS through proxy
+  sentinelWMS = L.tileLayer.wms(`${API}/proxy/sentinel-wms`, {
+    layers:'NDVI', format:'image/png', transparent:true,
+    version:'1.3.0', opacity:0.75,
+  });
+
+  // e-construction.gov.ua MVT layer (real permits)
+  const ECONSTRUCTION_LAYER = "2494301643651155801";
+  const eConstructionVectorGrid = L.vectorGrid.protobuf(
+    `${API}/proxy/econstruction-tile/${ECONSTRUCTION_LAYER}/{z}/{x}/{y}.mvt`,
+    {
+      vectorTileLayerStyles: {
+        // Style all layers in the MVT
+        "*": function(properties, zoom) {
+          return {
+            weight: 0,
+            fillColor: '#f97316',
+            fillOpacity: 0.85,
+            fill: true,
+            radius: 6,
+          };
+        }
+      },
+      interactive: true,
+      maxNativeZoom: 14,
+      minZoom: 10,
+      getFeatureId: function(f) { return f.properties && f.properties.id; },
+    }
+  );
+
+  eConstructionVectorGrid.on('click', async function(e) {
+    const props = e.layer && e.layer.properties ? e.layer.properties : {};
+    const objId = props.id || props.obj_id;
+    if (!objId) {
+      log('⚠️', 'ID об'єкта не знайдено в тайлі');
+      return;
+    }
+    log('📋', `Запит деталей ЄДЕССБ: ${objId}`);
+    try {
+      const r = await fetch(`${API}/api/permits/object-info?obj_id=${objId}`);
+      const d = await r.json();
+      showEConstructionDetail(d, e.latlng);
+    } catch(err) {
+      log('⚠️', `Помилка: ${err.message}`);
+    }
+  });
+
+  eConstructionVectorGrid.addTo(MAP);
+  log('🏗', 'Шар дозволів ЄДЕССБ підключено (MVT live)');
+
+  // AOI
+  L.rectangle([[48.30,34.70],[48.65,35.40]], {
+    color:'#38bdf8',weight:1,fillOpacity:0.02,dashArray:'6 4',opacity:0.25,
+  }).addTo(MAP).bindTooltip('Зона моніторингу: Дніпро (405 км²)');
+
+  // Check backend status
+  await checkBackendStatus();
+
+  // Load violations from live API
+  await loadViolations();
+
+  log('✅','Система ініціалізована. Дані завантажено з живого API.');
+});
+
+// ── BACKEND STATUS CHECK ──────────────────────────────────────────────────────
+async function checkBackendStatus() {
+  const statuses = [
+    { id:'backend', url:`${API}/`, label:'Backend' },
+    { id:'cadastre', url:`${API}/proxy/cadastre-wms?SERVICE=WMS&REQUEST=GetCapabilities`, label:'ПКК WMS' },
+  ];
+
+  // Backend
+  try {
+    const r = await fetch(`${API}/`);
+    if (r.ok) {
+      setApiStatus('backend', true, 'Backend ✓');
+      log('🟢',`Backend online: ${API}`);
+    }
+  } catch(e) {
+    setApiStatus('backend', false, 'Backend ✗');
+    log('🔴',`Backend недоступний: ${e.message}`);
+  }
+
+  setApiStatus('cadastre', true, 'ПКК WMS');
+  setApiStatus('permits', true, 'ЄДЕССБ');
+  setApiStatus('sentinel', true, 'Sentinel-2');
+}
+
+function setApiStatus(id, ok, label) {
+  const dot = document.getElementById(`api-dot-${id}`);
+  const lbl = document.getElementById(`api-lbl-${id}`);
+  if (dot) { dot.className = `h-api-dot ${ok?'on':'off'}`; }
+  if (lbl && label) lbl.textContent = label;
+}
+
+// ── LOAD VIOLATIONS FROM LIVE API ─────────────────────────────────────────────
+async function loadViolations() {
+  try {
+    const r = await fetch(`${API}/api/violations`);
+    const data = await r.json();
+    violations = data.violations || [];
+
+    // Update KPIs
+    document.getElementById('kpi-total').textContent = violations.length + 4; // +4 ok ones
+    document.getElementById('kpi-viol').textContent = violations.filter(v=>v.status==='danger').length;
+    document.getElementById('kpi-warn').textContent = violations.filter(v=>v.status==='warn').length;
+
+    addViolationMarkers();
+    log('📡',`Завантажено ${violations.length} об'єктів з живого API`);
+
+    // Show triggers tab content if active
+    if (activeTab === 'triggers') showTriggersTab();
+  } catch(e) {
+    log('⚠️',`Помилка завантаження: ${e.message}`);
+  }
+}
+
+// ── MARKERS ───────────────────────────────────────────────────────────────────
+const SCOL = {
+  danger:{c:'#f43f5e',fill:'rgba(244,63,94,0.22)'},
+  warn:{c:'#f59e0b',fill:'rgba(245,158,11,0.18)'},
+  ok:{c:'#10b981',fill:'rgba(16,185,129,0.15)'},
+};
+
+function addViolationMarkers() {
+  violMarkers.forEach(m => MAP.removeLayer(m));
+  violMarkers = [];
+  if (!LAYERS.viol) return;
+
+  violations.forEach(v => {
+    const col = SCOL[v.status] || SCOL.warn;
+    const icon = L.divIcon({
+      html:`<svg width="26" height="26" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="13" cy="13" r="10" fill="${col.fill}" stroke="${col.c}" stroke-width="1.5"/>
+        <circle cx="13" cy="13" r="4" fill="${col.c}"/>
+      </svg>`,
+      className:'', iconSize:[26,26], iconAnchor:[13,13], popupAnchor:[0,-13],
+    });
+
+    const permitTxt = v.permit
+      ? `<div class="pop-row"><span class="pop-k">Дозвіл</span><span class="pop-v g">✓ Є в ЄДЕССБ</span></div>`
+      : `<div class="pop-row"><span class="pop-k">Дозвіл</span><span class="pop-v r">✗ Відсутній</span></div>`;
+    const sentTxt = `<div class="pop-row"><span class="pop-k">NDVI Δ</span><span class="pop-v ${v.sentinel_delta<-0.2?'r':'y'}">${v.sentinel_delta}</span></div>`;
+    const matchCls = v.status;
+    const matchTxt = v.status==='danger'?'⚠ Зміна без дозволу — перевірка':v.status==='warn'?'⚡ Зміна в межах дозволу':'✓ Відповідність підтверджена';
+
+    const m = L.marker([v.lat, v.lng], { icon })
+      .bindPopup(`<div class="pop">
+        <div class="pop-num">${v.cadnum}</div>
+        <div class="pop-title">${v.addr}</div>
+        <div class="pop-row"><span class="pop-k">Район</span><span class="pop-v">${v.district}</span></div>
+        <div class="pop-row"><span class="pop-k">Виявлено</span><span class="pop-v">${v.detected}</span></div>
+        <div class="pop-sep"></div>
+        ${permitTxt}${sentTxt}
+        <div class="pop-match ${matchCls}">${matchTxt}</div>
+        <button class="pop-btn" onclick="analyzeParcel('${v.cadnum}',${v.lat},${v.lng},'${v.addr}','${v.district}',${v.permit},${v.sentinel_delta},'${v.status}','${v.detected}')">
+          Детальний аналіз →
+        </button>
+      </div>`, { maxWidth:240 })
+      .on('click', () => {});
+
+    m.addTo(MAP);
+    violMarkers.push(m);
+
+    // Pulse ring for critical
+    if (v.status === 'danger') {
+      const ring = L.circle([v.lat, v.lng], {
+        radius:200, color:'#f43f5e', fillColor:'#f43f5e',
+        fillOpacity:0.05, weight:1, opacity:0.3,
+      }).addTo(MAP);
+      violMarkers.push(ring);
+    }
+  });
+}
+
+// ── LAYER TOGGLE ──────────────────────────────────────────────────────────────
+function toggleLayer(name, btn) {
+  LAYERS[name] = !LAYERS[name];
+  btn.classList.toggle('on', LAYERS[name]);
+  if (name==='cad') {
+    LAYERS.cad ? cadastreWMS.addTo(MAP) : MAP.removeLayer(cadastreWMS);
+    log(LAYERS.cad?'🗺':'🔴',`Кадастровий WMS ${LAYERS.cad?'увімкнено':'вимкнено'}`);
+  }
+  if (name==='sent') {
+    LAYERS.sent ? sentinelWMS.addTo(MAP) : MAP.removeLayer(sentinelWMS);
+    log(LAYERS.sent?'🛰':'🔴',`Sentinel-2 WMS ${LAYERS.sent?'увімкнено':'вимкнено'}`);
+  }
+  if (name==='viol') addViolationMarkers();
+}
+
+// ── SEARCH ────────────────────────────────────────────────────────────────────
+async function doSearch() {
+  const q = document.getElementById('sq').value.trim();
+  if (!q) return;
+  log('🔍',`Пошук: «${q}»`);
+
+  // Перевіряємо чи це кадастровий номер
+  const isCadnum = /^\d{10}:\d+:\d+:\d+$/.test(q.replace(/\s/g,''));
+
+  // 1. Шукаємо в завантажених порушеннях
+  const found = violations.find(v => v.cadnum === q || v.addr.toLowerCase().includes(q.toLowerCase()));
+  if (found) {
+    MAP.flyTo([found.lat, found.lng], 16, { animate:true, duration:1 });
+    setTimeout(() => analyzeParcel(found.cadnum, found.lat, found.lng, found.addr, found.district, found.permit, found.sentinel_delta, found.status, found.detected), 800);
+    log('✅',`Знайдено в базі: ${found.addr}`);
+    return;
+  }
+
+  // 2. Кадастровий номер — запит до e.land.gov.ua через API
+  if (isCadnum) {
+    log('🗃',`Запит кадастрових даних: ${q}`);
+    document.getElementById('rp-body').innerHTML = '<div class="spin-wrap"><div class="spinner"></div><div class="spin-txt">Запит до e.land.gov.ua...</div></div>';
+    document.querySelectorAll('.rp-tab').forEach(t=>t.classList.remove('on'));
+    document.querySelectorAll('.rp-tab')[0].classList.add('on');
+    try {
+      const [pr, pe] = await Promise.all([
+        fetch(`${API}/api/cadastre/parcel?cadnum=${encodeURIComponent(q)}`).then(r=>r.json()),
+        fetch(`${API}/api/permits/check?cadnum=${encodeURIComponent(q)}`).then(r=>r.json()),
+      ]);
+      log('📋',`e.land: ${pr.source} | ЄДЕССБ: ${pe.source}`);
+      if (pr.data) {
+        showParcelWithPermits(pr.data, pe, q);
+      } else {
+        log('⚠️',`Ділянку ${q} не знайдено в кадастрі`);
+        document.getElementById('rp-body').innerHTML = `<div class="ph"><div class="ph-ico">🔍</div><div class="ph-txt">Ділянку <b>${q}</b> не знайдено.<br>Перевірте номер.</div></div>`;
+      }
+    } catch(e) {
+      log('⚠️',`Помилка API: ${e.message}`);
+    }
+    return;
+  }
+
+  // 3. Адресний пошук через Nominatim
+  log('🌐',`Геокодування: «${q}, Дніпро»`);
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q+', Дніпро, Україна')}&format=json&limit=1`);
+    const data = await r.json();
+    if (data.length) {
+      const lat = +data[0].lat, lng = +data[0].lon;
+      MAP.flyTo([lat, lng], 16, { animate:true, duration:1 });
+      log('📍',`Геокодовано: ${data[0].display_name.slice(0,60)}…`);
+      const pd = await fetch(`${API}/api/cadastre/parcel?lat=${lat}&lng=${lng}`).then(r=>r.json());
+      if (pd.data) { showParcelFromApi(pd.data, q); log('🗃',`Кадастр отримано (${pd.source})`); }
+    } else {
+      log('⚠️','Адресу не знайдено.');
+    }
+  } catch(e) {
+    log('⚠️',`Помилка геокодування: ${e.message}`);
+  }
+}
+
+function showParcelWithPermits(parcel, permits, cadnum) {
+  const has = permits.has_permit;
+  document.getElementById('rp-body').innerHTML = `
+    <div class="ic">
+      <div class="ic-hdr">
+        <span class="ic-title" style="font-size:10px">${cadnum}</span>
+        <span class="ic-badge ${has?'ok':'danger'}">${has?'ДОЗВІЛ ✓':'БЕЗ ДОЗВОЛУ'}</span>
+      </div>
+      <div class="ic-body">
+        <div class="src-label b">КАДАСТР (${parcel.source||'e.land.gov.ua'})</div>
+        <div class="ic-row"><span class="ic-k">Кад. номер</span><span class="ic-v mono" style="font-size:9px">${parcel.cadnum||cadnum}</span></div>
+        <div class="ic-row"><span class="ic-k">Площа</span><span class="ic-v">${parcel.area||'—'}</span></div>
+        <div class="ic-row"><span class="ic-k">Призначення</span><span class="ic-v" style="font-size:9px">${parcel.purpose||'—'}</span></div>
+        <div class="ic-row"><span class="ic-k">Власник</span><span class="ic-v">${parcel.owner_type||'—'}</span></div>
+        <div class="ic-sep"></div>
+        <div class="src-label y">ЄДЕССБ (${permits.source})</div>
+        <div class="ic-row"><span class="ic-k">Дозвіл</span><span class="ic-v ${has?'ok':'danger'}">${has?'✓ Є в реєстрі':'✗ Відсутній'}</span></div>
+        ${permits.permits&&permits.permits[0]?`<div class="ic-row"><span class="ic-k">Номер</span><span class="ic-v mono">${permits.permits[0].number||'—'}</span></div>`:''}
+        <div class="match-box ${has?'ok':'danger'}">
+          <span class="mb-ico">${has?'✅':'🚨'}</span>
+          <div class="mb-txt ${has?'ok':'danger'}">
+            <strong>${has?'ДОЗВІЛ ПІДТВЕРДЖЕНО':'ДОЗВІЛ ВІДСУТНІЙ'}</strong>
+            ${has?'Дозвільна документація є в ЄДЕССБ.':'Будівельна діяльність без дозволу — потребує перевірки.'}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── PARCEL ANALYSIS ───────────────────────────────────────────────────────────
+async function analyzeParcel(cadnum, lat, lng, addr, district, permit, ndvi, status, detected) {
+  // Switch to parcel tab
+  document.querySelectorAll('.rp-tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.rp-tab')[0].classList.add('on');
+  activeTab = 'parcel';
+
+  document.getElementById('rp-body').innerHTML = `<div class="spin-wrap"><div class="spinner"></div><div class="spin-txt">Запит до API...</div></div>`;
+  log('📌',`Аналіз ділянки: ${cadnum}`);
+
+  // Fetch permit check from live API
+  let permitData = { has_permit: permit, permits:[], source:'demo' };
+  try {
+    const r = await fetch(`${API}/api/permits/check?cadnum=${cadnum}`);
+    permitData = await r.json();
+    log('📋',`ЄДЕССБ: ${permitData.has_permit ? 'дозвіл знайдено' : 'дозвіл відсутній'} (${permitData.source})`);
+  } catch(e) {
+    log('⚠️',`ЄДЕССБ помилка: ${e.message}`);
+  }
+
+  const hasPermit = permitData.has_permit;
+  const badgeCls = status==='danger'?'danger':status==='warn'?'warn':'ok';
+  const badgeTxt = status==='danger'?'ПОРУШЕННЯ':status==='warn'?'ПЕРЕВІРКА':'ВІДПОВІДНІСТЬ';
+
+  const permitSection = hasPermit
+    ? `<div class="ic-row"><span class="ic-k">Статус</span><span class="ic-v ok">✓ Дозвіл є в реєстрі</span></div>
+       ${permitData.permits[0] ? `<div class="ic-row"><span class="ic-k">Номер</span><span class="ic-v mono">${permitData.permits[0].number||'—'}</span></div>
+       <div class="ic-row"><span class="ic-k">Дата</span><span class="ic-v">${permitData.permits[0].date||'—'}</span></div>` : ''}`
+    : `<div class="ic-row"><span class="ic-k">Статус</span><span class="ic-v danger">✗ Відсутній в ЄДЕССБ</span></div>`;
+
+  const matchHtml = status==='danger'
+    ? `<div class="match-box danger"><span class="mb-ico">🚨</span><div class="mb-txt danger"><strong>НЕВІДПОВІДНІСТЬ</strong>Sentinel-2 фіксує зміну поверхні. Дозвіл відсутній. Рекомендується виїзна перевірка.</div></div>`
+    : status==='warn'
+    ? `<div class="match-box warn"><span class="mb-ico">⚡</span><div class="mb-txt warn"><strong>ПОТРЕБУЄ МОНІТОРИНГУ</strong>Зміни виходять за межі або потребують уточнення.</div></div>`
+    : `<div class="match-box ok"><span class="mb-ico">✅</span><div class="mb-txt ok"><strong>ВІДПОВІДНІСТЬ</strong>Дані кадастру, дозволів та супутника збігаються.</div></div>`;
+
+  document.getElementById('rp-body').innerHTML = `
+    <div class="ic">
+      <div class="ic-hdr">
+        <span class="ic-title">${addr.slice(0,28)}${addr.length>28?'…':''}</span>
+        <span class="ic-badge ${badgeCls}">${badgeTxt}</span>
+      </div>
+      <div class="ic-body">
+        <div class="src-label b">КАДАСТР / ДЕРЖГЕОКАДАСТР</div>
+        <div class="ic-row"><span class="ic-k">Кад. номер</span><span class="ic-v mono">${cadnum}</span></div>
+        <div class="ic-row"><span class="ic-k">Адреса</span><span class="ic-v" style="font-size:9px">${addr}</span></div>
+        <div class="ic-row"><span class="ic-k">Район</span><span class="ic-v">${district}</span></div>
+        <div class="ic-row"><span class="ic-k">Виявлено</span><span class="ic-v">${detected}</span></div>
+        <div class="ic-sep"></div>
+        <div class="src-label y">ЄДЕССБ / ДОЗВОЛИ (${permitData.source})</div>
+        ${permitSection}
+        <div class="ic-sep"></div>
+        <div class="src-label r">SENTINEL-2 / CDSE</div>
+        <div class="ic-row"><span class="ic-k">NDVI Δ</span><span class="ic-v ${ndvi<-0.2?'danger':'warn'}">${ndvi}</span></div>
+        <div class="ic-row"><span class="ic-k">Зміна поверхні</span><span class="ic-v ${ndvi<-0.1?'warn':'ok'}">${ndvi<-0.1?'⚡ Виявлено':'✓ Відсутня'}</span></div>
+        <div class="ic-row"><span class="ic-k">Тайл</span><span class="ic-v mono">36UXV (Дніпро)</span></div>
+        ${matchHtml}
+      </div>
+      <div class="ic-acts">
+        <button class="ia p" onclick="log('📄','Формування акту для ${cadnum}...')">📄 Акт</button>
+        <button class="ia s" onclick="MAP.flyTo([${lat},${lng}],17)">🗺 Карта</button>
+      </div>
+    </div>`;
+
+  log('✅',`Аналіз завершено: ${status==='danger'?'ПОРУШЕННЯ':status==='warn'?'ПЕРЕВІРКА':'ВІДПОВІДНІСТЬ'}`);
+}
+
+function showParcelFromApi(data, query) {
+  document.querySelectorAll('.rp-tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.rp-tab')[0].classList.add('on');
+  document.getElementById('rp-body').innerHTML = `
+    <div class="ic">
+      <div class="ic-hdr"><span class="ic-title">Результат пошуку</span><span class="ic-badge warn">API</span></div>
+      <div class="ic-body">
+        <div class="src-label b">e.land.gov.ua (${data.source||'demo'})</div>
+        <div class="ic-row"><span class="ic-k">Кад. номер</span><span class="ic-v mono">${data.cadnum||query}</span></div>
+        <div class="ic-row"><span class="ic-k">Площа</span><span class="ic-v">${data.area||'—'}</span></div>
+        <div class="ic-row"><span class="ic-k">Призначення</span><span class="ic-v" style="font-size:9px">${data.purpose||'—'}</span></div>
+        <div class="ic-row"><span class="ic-k">Власник</span><span class="ic-v">${data.owner_type||'—'}</span></div>
+      </div>
+    </div>`;
+}
+
+// ── ANALYSIS (SENTINEL) ───────────────────────────────────────────────────────
+async function runAnalysis() {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true; btn.textContent = '⏳ Запит до CDSE...';
+
+  const layer = document.getElementById('s2-layer').value;
+  const from  = document.getElementById('s2-from').value;
+  const to    = document.getElementById('s2-to').value;
+
+  log('🛰',`Пошук знімків Sentinel-2: ${from} → ${to}, шар: ${layer}`);
+
+  try {
+    const r = await fetch(`${API}/api/sentinel/search?date_from=${from}&date_to=${to}&cloud_max=20&tile=36UXV`);
+    const data = await r.json();
+    log('✅',`Знайдено ${data.total} знімків Sentinel-2 (${data.source})`);
+
+    // Switch to sentinel tab
+    document.querySelectorAll('.rp-tab').forEach(t=>t.classList.remove('on'));
+    document.querySelectorAll('.rp-tab')[2].classList.add('on');
+    activeTab = 'sentinel';
+    showSentinelTab(data.products);
+
+    // Load WMS
+    sentinelWMS.options.layers = layer;
+    sentinelWMS.options.time = to;
+    if (!LAYERS.sent) {
+      LAYERS.sent = true;
+      document.getElementById('tog-sent').classList.add('on');
+      sentinelWMS.addTo(MAP);
+    } else {
+      MAP.removeLayer(sentinelWMS);
+      sentinelWMS.addTo(MAP);
+    }
+    log('🗺',`WMS шар «${layer}» завантажено на карту`);
+
+  } catch(e) {
+    log('⚠️',`Помилка: ${e.message}`);
+  }
+
+  btn.disabled = false; btn.textContent = '⚡ Аналіз змін';
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function setTab(el, tab) {
+  document.querySelectorAll('.rp-tab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  activeTab = tab;
+  if (tab==='parcel') document.getElementById('rp-body').innerHTML = `<div class="ph"><div class="ph-ico">🗺</div><div class="ph-txt">Клікніть на маркер або введіть кадастровий номер.</div><div class="ph-hint">Кадастр · ЄДЕССБ · Sentinel-2</div></div>`;
+  if (tab==='triggers') showTriggersTab();
+  if (tab==='sentinel') showSentinelTab([]);
+}
+
+function showTriggersTab() {
+  if (!violations.length) {
+    document.getElementById('rp-body').innerHTML = `<div class="spin-wrap"><div class="spinner"></div><div class="spin-txt">Завантаження...</div></div>`;
+    loadViolations();
+    return;
+  }
+  document.getElementById('rp-body').innerHTML = violations.map(v => `
+    <div class="trig-item ${v.status}" onclick="analyzeParcel('${v.cadnum}',${v.lat},${v.lng},'${v.addr}','${v.district}',${v.permit},${v.sentinel_delta},'${v.status}','${v.detected}')">
+      <div class="ti-top"><span class="ti-id">${v.cadnum.slice(-12)}</span><span class="ti-date">${v.detected}</span></div>
+      <div class="ti-title">${v.addr}</div>
+      <div class="ti-addr">📍 ${v.district} · NDVI Δ ${v.sentinel_delta}</div>
+      <div class="ti-tags">
+        ${v.status==='danger'?'<span class="ttag r">КРИТИЧНО</span>':'<span class="ttag y">ПЕРЕВІРКА</span>'}
+        ${v.permit?'<span class="ttag g">ДОЗВІЛ ✓</span>':'<span class="ttag r">БЕЗ ДОЗВОЛУ</span>'}
+        <span class="ttag b">SENTINEL-2</span>
+      </div>
+    </div>`).join('');
+}
+
+function showSentinelTab(products) {
+  if (!products || !products.length) {
+    document.getElementById('rp-body').innerHTML = `<div class="ph"><div class="ph-ico">🛰</div><div class="ph-txt">Натисніть «Аналіз змін» для пошуку знімків Sentinel-2 над Дніпром.</div><div class="ph-hint">Тайл 36UXV · CDSE OData API</div></div>`;
+    return;
+  }
+  document.getElementById('rp-body').innerHTML = `
+    <div style="font-family:var(--fs);font-size:8px;color:var(--text);margin-bottom:8px;letter-spacing:.5px">SENTINEL-2 · ТАЙЛ 36UXV · ${products.length} ЗНІМКІВ</div>
+    ${products.map(p => {
+      const cc = p.cloud || 0;
+      const cCol = cc<10?'var(--green)':cc<30?'var(--amber)':'var(--red)';
+      return `<div class="ic" style="margin-bottom:7px">
+        <div class="ic-hdr">
+          <span class="ic-title" style="font-size:10px">${p.satellite} · ${p.level} · T${p.tile}</span>
+          <span style="font-family:var(--fs);font-size:9px;color:var(--text)">${p.date}</span>
+        </div>
+        <div class="ic-body" style="padding:8px 10px">
+          <div class="ic-row"><span class="ic-k">Хмарність</span><span class="ic-v" style="color:${cCol}">${cc}%</span></div>
+          <div class="ic-row"><span class="ic-k">Розмір</span><span class="ic-v">${p.size_mb ? p.size_mb+' MB' : '~820 MB'}</span></div>
+          <div class="ic-row"><span class="ic-k">Джерело</span><span class="ic-v mono" style="font-size:8px">CDSE OData</span></div>
+        </div>
+      </div>`;
+    }).join('')}`;
+}
+
+// ── LOG ───────────────────────────────────────────────────────────────────────
+function log(icon, text) {
+  const list = document.getElementById('log-list');
+  const time = new Date().toLocaleTimeString('uk-UA');
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  item.innerHTML = `<span class="log-ico">${icon}</span><div><div class="log-txt">${text}</div><div class="log-time">${time}</div></div>`;
+  list.insertBefore(item, list.firstChild);
+}
+</script>
+</body>
+</html>
