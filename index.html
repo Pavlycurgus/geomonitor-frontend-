@@ -399,7 +399,7 @@ window.addEventListener('load', async () => {
     const props = e.layer && e.layer.properties ? e.layer.properties : {};
     const objId = props.id || props.obj_id;
     if (!objId) {
-      log('⚠️', 'ID об\'єкта не знайдено в тайлі');
+      log("⚠️", "ID objecta ne znajdeno v tajli");
       return;
     }
     log('📋', `Запит деталей ЄДЕССБ: ${objId}`);
@@ -473,7 +473,7 @@ async function loadViolations() {
     document.getElementById('kpi-warn').textContent = violations.filter(v=>v.status==='warn').length;
 
     addViolationMarkers();
-    log('📡',`Завантажено ${violations.length} об'єктів з живого API`);
+    log("📡",`Завantazheno ${violations.length} obiektiv z zhyvogo API`);
 
     // Show triggers tab content if active
     if (activeTab === 'triggers') showTriggersTab();
