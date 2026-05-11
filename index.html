@@ -399,7 +399,7 @@ window.addEventListener('load', async () => {
     const props = e.layer && e.layer.properties ? e.layer.properties : {};
     const objId = props.id || props.obj_id;
     if (!objId) {
-      log('⚠️', 'ID об'єкта не знайдено в тайлі');
+      log('⚠️', 'ID об\'єкта не знайдено в тайлі');
       return;
     }
     log('📋', `Запит деталей ЄДЕССБ: ${objId}`);
